@@ -7,7 +7,7 @@ use crate::{
     dominator_tree::DominatorTree,
     ir::{self, ArgumentExtension, Function, Type},
     isa::{self, FunctionAlignment, IsaFlagsHashKey, OwnedTargetIsa, TargetIsa, riscv32},
-    machinst::{CompiledCode, CompiledCodeStencil, Reg, TextSectionBuilder},
+    machinst::{CompiledCode, CompiledCodeStencil, MachInst, Reg, TextSectionBuilder},
     settings::{Builder, Flags, Value},
 };
 use alloc::boxed::Box;
@@ -93,10 +93,7 @@ impl TargetIsa for Riscv32Backend {
     }
 
     fn function_alignment(&self) -> FunctionAlignment {
-        FunctionAlignment {
-            minimum: 4,
-            preferred: 4,
-        }
+        inst::Inst::function_alignment()
     }
 
     fn page_size_align_log2(&self) -> u8 {

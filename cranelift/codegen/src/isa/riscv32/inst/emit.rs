@@ -1,0 +1,60 @@
+use crate::{
+    ir::UserStackMap,
+    isa::riscv32::{abi::Riscv32MachineDeps, inst::Inst},
+    machinst::{Callee, FrameLayout, MachBuffer, MachInstEmit, MachInstEmitState},
+};
+use alloc::string::String;
+use cranelift_control::ControlPlane;
+
+pub struct EmitInfo {}
+
+#[derive(Default, Clone, Debug)]
+pub struct EmitState {
+    frame_layout: FrameLayout,
+    ctrl_plane: ControlPlane,
+}
+
+impl MachInstEmitState<Inst> for EmitState {
+    fn new(abi: &Callee<Riscv32MachineDeps>, ctrl_plane: ControlPlane) -> Self {
+        Self {
+            frame_layout: abi.frame_layout().clone(),
+            ctrl_plane,
+        }
+    }
+
+    fn pre_safepoint(&mut self, _user_stack_map: Option<UserStackMap>) {
+        todo!()
+    }
+
+    fn ctrl_plane_mut(&mut self) -> &mut ControlPlane {
+        todo!()
+    }
+
+    fn take_ctrl_plane(self) -> ControlPlane {
+        self.ctrl_plane
+    }
+
+    fn frame_layout(&self) -> &FrameLayout {
+        todo!()
+    }
+}
+
+impl MachInstEmit for Inst {
+    type State = EmitState;
+    type Info = EmitInfo;
+
+    fn emit(&self, code: &mut MachBuffer<Self>, _info: &Self::Info, _state: &mut Self::State) {
+        match self {
+            Self::Args { .. } => {}
+            Self::Rets { .. } => {}
+            Self::Ret => {
+                // jalr x0, x1, 0
+                code.put4(0x00008067);
+            }
+        }
+    }
+
+    fn pretty_print_inst(&self, _state: &mut Self::State) -> String {
+        todo!()
+    }
+}
