@@ -17,6 +17,8 @@ use core::fmt;
 use cranelift_control::ControlPlane;
 use target_lexicon::{Architecture, Triple};
 
+mod abi;
+pub(crate) mod inst;
 mod settings;
 
 /// An riscv64 backend.
