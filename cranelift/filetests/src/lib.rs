@@ -26,6 +26,7 @@ mod test_interpret;
 mod test_optimize;
 mod test_print_cfg;
 mod test_run;
+mod test_run_rv32;
 mod test_safepoint;
 mod test_unwind;
 mod test_verifier;

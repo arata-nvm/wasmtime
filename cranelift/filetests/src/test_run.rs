@@ -5,6 +5,7 @@
 use crate::function_runner::{CompiledTestFile, TestFileCompiler};
 use crate::runone::FileUpdate;
 use crate::subtest::{Context, SubTest};
+use crate::test_run_rv32;
 use anyhow::Context as _;
 use cranelift_codegen::data_value::DataValue;
 use cranelift_codegen::ir::Type;
@@ -232,6 +233,15 @@ impl SubTest for TestRun {
                 ]
                 .join("\n")
             ));
+        }
+
+        // No host runs riscv32 code natively, so it goes through an emulator.
+        if let Architecture::Riscv32(_) = isa.unwrap().triple().architecture {
+            let Some(toolchain) = test_run_rv32::Toolchain::from_env() else {
+                log::info!("skipped {file_path}: RV32_CC and RV32_QEMU are not both set");
+                return Ok(());
+            };
+            return test_run_rv32::run(testfile, isa.unwrap(), &toolchain).context(self.name());
         }
 
         // Check that the host machine can run this test case (i.e. has all extensions)
