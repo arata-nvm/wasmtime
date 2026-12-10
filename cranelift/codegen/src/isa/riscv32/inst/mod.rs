@@ -1,7 +1,7 @@
 use crate::{
     CodegenResult,
     binemit::{Addend, CodeOffset, Reloc},
-    ir::Type,
+    ir::{Type, types::I32},
     isa::{FunctionAlignment, riscv32::abi::Riscv32MachineDeps},
     machinst::*,
 };
@@ -17,9 +17,24 @@ type VecRetPair = Vec<RetPair>;
 
 #[derive(Clone, Debug)]
 pub enum Inst {
-    Args { args: VecArgPair },
-    Rets { rets: VecRetPair },
+    Args {
+        args: VecArgPair,
+    },
+    Rets {
+        rets: VecRetPair,
+    },
     Ret,
+    AluRRI {
+        op: AluOpRRI,
+        rd: Writable<Reg>,
+        rs: Reg,
+        imm: i32,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub enum AluOpRRI {
+    Addi,
 }
 
 impl MachInst for Inst {
@@ -35,25 +50,31 @@ impl MachInst for Inst {
                     collector.reg_fixed_use(vreg, *preg);
                 }
             }
+            Self::AluRRI { rd, rs, .. } => {
+                collector.reg_def(rd);
+                collector.reg_use(rs);
+            }
             _ => todo!(),
         }
     }
 
     fn is_move(&self) -> Option<(Writable<Reg>, Reg)> {
         match self {
-            Self::Args { .. } | Self::Rets { .. } | Self::Ret => None,
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } => None,
         }
     }
 
     fn is_term(&self) -> MachTerminator {
         match self {
-            Self::Args { .. } => MachTerminator::None,
+            Self::Args { .. } | Self::AluRRI { .. } => MachTerminator::None,
             Self::Rets { .. } | Self::Ret => MachTerminator::Ret,
         }
     }
 
     fn is_trap(&self) -> bool {
-        todo!()
+        match self {
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } => false,
+        }
     }
 
     fn is_args(&self) -> bool {
@@ -62,7 +83,9 @@ impl MachInst for Inst {
 
     fn call_type(&self) -> CallType {
         match self {
-            Self::Args { .. } | Self::Rets { .. } | Self::Ret => CallType::None,
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } => {
+                CallType::None
+            }
         }
     }
 
@@ -86,7 +109,8 @@ impl MachInst for Inst {
     }
 
     fn rc_for_type(ty: &Type) -> CodegenResult<(&[RegClass], &[Type])> {
-        todo!()
+        assert_eq!(*ty, I32);
+        Ok((&[RegClass::Int], &[I32]))
     }
 
     fn canonical_type_for_rc(_rc: RegClass) -> Type {

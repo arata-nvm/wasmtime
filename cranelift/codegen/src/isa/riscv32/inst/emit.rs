@@ -1,6 +1,9 @@
 use crate::{
     ir::UserStackMap,
-    isa::riscv32::{abi::Riscv32MachineDeps, inst::Inst},
+    isa::riscv32::{
+        abi::Riscv32MachineDeps,
+        inst::{AluOpRRI, Inst},
+    },
     machinst::{Callee, FrameLayout, MachBuffer, MachInst, MachInstEmit, MachInstEmitState},
 };
 use alloc::string::String;
@@ -52,6 +55,17 @@ impl MachInstEmit for Inst {
             Self::Ret => {
                 // jalr x0, x1, 0
                 code.put4(0x00008067);
+            }
+            Self::AluRRI { op, rd, rs, imm } => {
+                let (opcode, funct3) = match op {
+                    AluOpRRI::Addi => (0x13, 0x0),
+                };
+                let x = (*imm as u32) << 20
+                    | (rs.to_real_reg().unwrap().hw_enc() as u32) << 15
+                    | funct3 << 12
+                    | (rd.to_reg().to_real_reg().unwrap().hw_enc() as u32) << 7
+                    | opcode;
+                code.put4(x);
             }
         }
 

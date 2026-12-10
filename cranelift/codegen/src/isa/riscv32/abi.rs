@@ -1,16 +1,16 @@
 use crate::{
     CodegenResult,
-    ir::{AbiParam, ArgumentExtension, Signature, Type},
+    ir::{AbiParam, ArgumentExtension, Signature, Type, types::I32},
     isa::{
         CallConv,
         riscv32::{
             self,
-            inst::{Inst, regs::px_reg},
+            inst::{Inst, regs::px_reg, x_reg},
         },
     },
     machinst::{
-        ABIArgLocation, ABIMachineSpec, ArgPair, ArgsAccumulator, ArgsOrRets, Callee, FrameLayout,
-        FunctionCalls, RealReg, Reg, RetPair, SmallInstVec, StackAMode, Writable,
+        ABIArg, ABIArgLocation, ABIMachineSpec, ArgPair, ArgsAccumulator, ArgsOrRets, Callee,
+        FrameLayout, FunctionCalls, RealReg, Reg, RetPair, SmallInstVec, StackAMode, Writable,
     },
     settings,
 };
@@ -42,10 +42,19 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         params: &[AbiParam],
         _args_or_rets: ArgsOrRets,
         add_ret_area_ptr: bool,
-        args: ArgsAccumulator,
+        mut args: ArgsAccumulator,
     ) -> CodegenResult<(u32, Option<usize>)> {
-        assert!(params.is_empty());
+        assert!(params.len() < 8);
         assert!(!add_ret_area_ptr);
+        for (param, reg) in params.iter().zip(10..=17) {
+            assert_eq!(param.value_type, I32);
+            args.push(ABIArg::reg(
+                x_reg(reg).to_real_reg().unwrap(),
+                param.value_type,
+                param.extension,
+                param.purpose,
+            ));
+        }
         CodegenResult::Ok((0, None))
     }
 
@@ -230,7 +239,7 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         specified: ArgumentExtension,
         _location: ABIArgLocation,
     ) -> ArgumentExtension {
-        todo!()
+        specified
     }
 
     fn retval_temp_reg(_call_conv_of_callee: CallConv) -> Writable<Reg> {

@@ -205,8 +205,9 @@ mod tests {
     use target_lexicon::triple;
 
     use crate::cursor::{Cursor, FuncCursor};
-    use crate::ir::{Function, InstBuilder};
+    use crate::ir::{AbiParam, Function, InstBuilder, Type};
     use crate::isa::OwnedTargetIsa;
+    use crate::opts::I32;
     use crate::settings;
     use crate::{Context, isa};
 
@@ -232,5 +233,23 @@ mod tests {
         let mut ctx = Context::for_function(func);
         let code = ctx.compile(&*riscv32(), &mut Default::default()).unwrap();
         assert_eq!(code.code_buffer(), [0x67, 0x80, 0x00, 0x00]);
+    }
+
+    #[test]
+    fn compile_return_42() {
+        let mut func = Function::new();
+        func.signature.returns.push(AbiParam::new(I32));
+        let block0 = func.dfg.make_block();
+        let mut pos = FuncCursor::new(&mut func);
+        pos.insert_block(block0);
+        let c = pos.ins().iconst(I32, 42);
+        pos.ins().return_(&[c]);
+
+        let mut ctx = Context::for_function(func);
+        let code = ctx.compile(&*riscv32(), &mut Default::default()).unwrap();
+        assert_eq!(
+            code.code_buffer(),
+            [0x13, 0x05, 0xa0, 0x02, 0x67, 0x80, 0x00, 0x00]
+        );
     }
 }
