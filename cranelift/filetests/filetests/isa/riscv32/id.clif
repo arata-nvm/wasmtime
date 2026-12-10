@@ -1,0 +1,8 @@
+test run
+target riscv32im
+
+function %f(i32) -> i32 {
+block0(v0: i32):
+    return v0
+}
+; run: %f(42) == 42

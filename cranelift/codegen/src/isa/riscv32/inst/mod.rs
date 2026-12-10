@@ -22,6 +22,11 @@ impl MachInst for MInst {
 
     fn get_operands(&mut self, collector: &mut impl OperandVisitor) {
         match self {
+            Self::Args { args } => {
+                for ArgPair { vreg, preg } in args {
+                    collector.reg_fixed_def(vreg, *preg);
+                }
+            }
             Self::Rets { rets } => {
                 for RetPair { vreg, preg } in rets {
                     collector.reg_fixed_use(vreg, *preg);
@@ -45,7 +50,6 @@ impl MachInst for MInst {
             }
             Self::Jal { .. } => {}
             Self::Udf { .. } => {}
-            _ => todo!(),
         }
     }
 
@@ -90,8 +94,14 @@ impl MachInst for MInst {
         matches!(self, Self::Load { .. } | Self::Store { .. })
     }
 
-    fn gen_move(_to_reg: Writable<Reg>, _from_reg: Reg, _ty: Type) -> Self {
-        todo!()
+    fn gen_move(to_reg: Writable<Reg>, from_reg: Reg, ty: Type) -> Self {
+        assert_eq!(ty, I32);
+        Self::AluRRI {
+            op: AluOpRRI::Addi,
+            rd: to_reg,
+            rs: from_reg,
+            imm: 0,
+        }
     }
 
     fn gen_dummy_use(_reg: Reg) -> Self {
@@ -103,8 +113,9 @@ impl MachInst for MInst {
         Ok((&[RegClass::Int], &[I32]))
     }
 
-    fn canonical_type_for_rc(_rc: RegClass) -> Type {
-        todo!()
+    fn canonical_type_for_rc(rc: RegClass) -> Type {
+        assert_eq!(rc, RegClass::Int);
+        I32
     }
 
     fn gen_jump(target: MachLabel) -> Self {

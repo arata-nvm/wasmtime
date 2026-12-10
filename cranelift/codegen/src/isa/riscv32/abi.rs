@@ -80,8 +80,8 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         todo!()
     }
 
-    fn gen_args(_args: Vec<ArgPair>) -> Self::I {
-        todo!()
+    fn gen_args(args: Vec<ArgPair>) -> Self::I {
+        MInst::Args { args }
     }
 
     fn gen_rets(rets: Vec<RetPair>) -> Self::I {
