@@ -1,7 +1,7 @@
 use crate::{
     ir::UserStackMap,
     isa::riscv32::{abi::Riscv32MachineDeps, inst::Inst},
-    machinst::{Callee, FrameLayout, MachBuffer, MachInstEmit, MachInstEmitState},
+    machinst::{Callee, FrameLayout, MachBuffer, MachInst, MachInstEmit, MachInstEmitState},
 };
 use alloc::string::String;
 use cranelift_control::ControlPlane;
@@ -27,7 +27,7 @@ impl MachInstEmitState<Inst> for EmitState {
     }
 
     fn ctrl_plane_mut(&mut self) -> &mut ControlPlane {
-        todo!()
+        &mut self.ctrl_plane
     }
 
     fn take_ctrl_plane(self) -> ControlPlane {
@@ -35,7 +35,7 @@ impl MachInstEmitState<Inst> for EmitState {
     }
 
     fn frame_layout(&self) -> &FrameLayout {
-        todo!()
+        &self.frame_layout
     }
 }
 
@@ -44,6 +44,8 @@ impl MachInstEmit for Inst {
     type Info = EmitInfo;
 
     fn emit(&self, code: &mut MachBuffer<Self>, _info: &Self::Info, _state: &mut Self::State) {
+        let start = code.cur_offset();
+
         match self {
             Self::Args { .. } => {}
             Self::Rets { .. } => {}
@@ -52,6 +54,11 @@ impl MachInstEmit for Inst {
                 code.put4(0x00008067);
             }
         }
+
+        debug_assert!(
+            code.cur_offset() - start <= Self::worst_case_size(),
+            "{self:?} is larger than worst_case_size()"
+        );
     }
 
     fn pretty_print_inst(&self, _state: &mut Self::State) -> String {

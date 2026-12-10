@@ -7,7 +7,10 @@ use crate::{
     dominator_tree::DominatorTree,
     ir::{self, ArgumentExtension, Function, Type},
     isa::{self, FunctionAlignment, IsaFlagsHashKey, OwnedTargetIsa, TargetIsa, riscv32},
-    machinst::{CompiledCode, CompiledCodeStencil, MachInst, Reg, TextSectionBuilder},
+    machinst::{
+        CompiledCode, CompiledCodeStencil, MachInst, Reg, SigSet, TextSectionBuilder, VCode,
+        compile,
+    },
     settings::{Builder, Flags, Value},
 };
 use alloc::boxed::Box;
@@ -19,6 +22,7 @@ use target_lexicon::{Architecture, Triple};
 
 mod abi;
 pub(crate) mod inst;
+mod lower;
 mod settings;
 
 /// An riscv64 backend.
@@ -40,6 +44,27 @@ impl Riscv32Backend {
             flags,
             isa_flags,
         }
+    }
+
+    fn compile_vcode(
+        &self,
+        func: &Function,
+        domtree: &DominatorTree,
+        regalloc_ctx: &mut regalloc2::Ctx,
+        ctrl_plane: &mut ControlPlane,
+    ) -> CodegenResult<VCode<inst::Inst>> {
+        let sigs = SigSet::new::<abi::Riscv32MachineDeps>(func, &self.flags)?;
+        let abi = abi::Riscv32Callee::new(func, self, &self.isa_flags, &sigs)?;
+        compile::compile::<Riscv32Backend>(
+            func,
+            domtree,
+            regalloc_ctx,
+            self,
+            abi,
+            inst::EmitInfo {},
+            sigs,
+            ctrl_plane,
+        )
     }
 }
 
@@ -70,13 +95,21 @@ impl TargetIsa for Riscv32Backend {
 
     fn compile_function(
         &self,
-        _func: &Function,
-        _domtree: &DominatorTree,
-        _regalloc_ctx: &mut regalloc2::Ctx,
-        _want_disasm: bool,
-        _ctrl_plane: &mut ControlPlane,
+        func: &Function,
+        domtree: &DominatorTree,
+        regalloc_ctx: &mut regalloc2::Ctx,
+        want_disasm: bool,
+        ctrl_plane: &mut ControlPlane,
     ) -> CodegenResult<CompiledCodeStencil> {
-        CodegenResult::Err(CodegenError::Unsupported("not implemented".into()))
+        let vcode = self.compile_vcode(func, domtree, regalloc_ctx, ctrl_plane)?;
+        let result = vcode.emit(&regalloc_ctx.output, want_disasm, &self.flags, ctrl_plane)?;
+        Ok(CompiledCodeStencil(CompiledCode {
+            buffer: result.buffer,
+            vcode: result.disasm,
+            value_labels_ranges: result.value_labels_ranges,
+            bb_starts: result.bb_offsets,
+            bb_edges: result.bb_edges,
+        }))
     }
 
     #[cfg(feature = "unwind")]
@@ -171,14 +204,33 @@ fn isa_constructor(
 mod tests {
     use target_lexicon::triple;
 
-    use crate::isa;
+    use crate::cursor::{Cursor, FuncCursor};
+    use crate::ir::{Function, InstBuilder};
+    use crate::isa::OwnedTargetIsa;
     use crate::settings;
+    use crate::{Context, isa};
+
+    fn riscv32() -> OwnedTargetIsa {
+        let triple = triple!("riscv32im-unknown-none-elf");
+        let flags = settings::Flags::new(settings::builder());
+        isa::lookup(triple).unwrap().finish(flags).unwrap()
+    }
 
     #[test]
     fn lookup_riscv32() {
-        let triple = triple!("riscv32im-unknown-none-elf");
-        let flags = settings::Flags::new(settings::builder());
-        let isa = isa::lookup(triple).unwrap().finish(flags).unwrap();
-        assert_eq!(isa.name(), "riscv32");
+        assert_eq!(riscv32().name(), "riscv32");
+    }
+
+    #[test]
+    fn compile_empty_function() {
+        let mut func = Function::new();
+        let block0 = func.dfg.make_block();
+        let mut pos = FuncCursor::new(&mut func);
+        pos.insert_block(block0);
+        pos.ins().return_(&[]);
+
+        let mut ctx = Context::for_function(func);
+        let code = ctx.compile(&*riscv32(), &mut Default::default()).unwrap();
+        assert_eq!(code.code_buffer(), [0x67, 0x80, 0x00, 0x00]);
     }
 }

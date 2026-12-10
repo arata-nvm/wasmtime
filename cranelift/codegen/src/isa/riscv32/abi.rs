@@ -16,7 +16,7 @@ use crate::{
 };
 use alloc::vec::Vec;
 use regalloc2::{MachineEnv, PRegSet, RegClass};
-use smallvec::SmallVec;
+use smallvec::{SmallVec, smallvec};
 
 pub(crate) type Riscv32Callee = Callee<Riscv32MachineDeps>;
 
@@ -76,7 +76,7 @@ impl ABIMachineSpec for Riscv32MachineDeps {
     }
 
     fn gen_rets(rets: Vec<RetPair>) -> Self::I {
-        todo!()
+        Inst::Rets { rets }
     }
 
     fn gen_add_imm(
@@ -149,7 +149,7 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         _isa_flags: &Self::F,
         _frame_layout: &FrameLayout,
     ) -> SmallInstVec<Self::I> {
-        todo!()
+        SmallInstVec::new()
     }
 
     fn gen_epilogue_frame_restore(
@@ -158,7 +158,7 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         _isa_flags: &Self::F,
         _frame_layout: &FrameLayout,
     ) -> SmallInstVec<Self::I> {
-        todo!()
+        SmallInstVec::new()
     }
 
     fn gen_return(
@@ -166,7 +166,7 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         _isa_flags: &Self::F,
         _frame_layout: &FrameLayout,
     ) -> SmallInstVec<Self::I> {
-        todo!()
+        smallvec![Inst::Ret]
     }
 
     fn gen_probestack(_insts: &mut SmallInstVec<Self::I>, _frame_size: u32) {
@@ -187,7 +187,7 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         _flags: &settings::Flags,
         _frame_layout: &FrameLayout,
     ) -> SmallVec<[Self::I; 16]> {
-        todo!()
+        SmallVec::new()
     }
 
     fn gen_clobber_restore(
@@ -195,7 +195,7 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         _flags: &settings::Flags,
         _frame_layout: &FrameLayout,
     ) -> SmallVec<[Self::I; 16]> {
-        todo!()
+        SmallVec::new()
     }
 
     fn gen_memcpy<F: FnMut(Type) -> Writable<Reg>>(
@@ -217,7 +217,8 @@ impl ABIMachineSpec for Riscv32MachineDeps {
     }
 
     fn get_machine_env(_flags: &settings::Flags, _call_conv: CallConv) -> &MachineEnv {
-        todo!()
+        static MACHINE_ENV: MachineEnv = create_machine_env();
+        &MACHINE_ENV
     }
 
     fn get_regs_clobbered_by_call(_call_conv_of_callee: CallConv, _is_exception: bool) -> PRegSet {

@@ -29,15 +29,27 @@ impl MachInst for Inst {
     const TRAP_OPCODE: &'static [u8] = &[0; 4];
 
     fn get_operands(&mut self, collector: &mut impl OperandVisitor) {
-        todo!()
+        match self {
+            Self::Rets { rets } => {
+                for RetPair { vreg, preg } in rets {
+                    collector.reg_fixed_use(vreg, *preg);
+                }
+            }
+            _ => todo!(),
+        }
     }
 
     fn is_move(&self) -> Option<(Writable<Reg>, Reg)> {
-        todo!()
+        match self {
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret => None,
+        }
     }
 
     fn is_term(&self) -> MachTerminator {
-        todo!()
+        match self {
+            Self::Args { .. } => MachTerminator::None,
+            Self::Rets { .. } | Self::Ret => MachTerminator::Ret,
+        }
     }
 
     fn is_trap(&self) -> bool {
@@ -49,11 +61,16 @@ impl MachInst for Inst {
     }
 
     fn call_type(&self) -> CallType {
-        todo!()
+        match self {
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret => CallType::None,
+        }
     }
 
     fn is_included_in_clobbers(&self) -> bool {
-        todo!()
+        match self {
+            Inst::Args { .. } => false,
+            _ => true,
+        }
     }
 
     fn is_mem_access(&self) -> bool {
@@ -89,15 +106,15 @@ impl MachInst for Inst {
     }
 
     fn worst_case_size() -> CodeOffset {
-        todo!()
+        4
     }
 
     fn worst_case_island_growth() -> CodeOffset {
-        todo!()
+        0
     }
 
     fn is_safepoint(&self) -> bool {
-        todo!()
+        false
     }
 
     fn function_alignment() -> FunctionAlignment {
