@@ -52,7 +52,7 @@ impl Riscv32Backend {
         domtree: &DominatorTree,
         regalloc_ctx: &mut regalloc2::Ctx,
         ctrl_plane: &mut ControlPlane,
-    ) -> CodegenResult<VCode<inst::Inst>> {
+    ) -> CodegenResult<VCode<inst::MInst>> {
         let sigs = SigSet::new::<abi::Riscv32MachineDeps>(func, &self.flags)?;
         let abi = abi::Riscv32Callee::new(func, self, &self.isa_flags, &sigs)?;
         compile::compile::<Riscv32Backend>(
@@ -126,7 +126,7 @@ impl TargetIsa for Riscv32Backend {
     }
 
     fn function_alignment(&self) -> FunctionAlignment {
-        inst::Inst::function_alignment()
+        inst::MInst::function_alignment()
     }
 
     fn page_size_align_log2(&self) -> u8 {

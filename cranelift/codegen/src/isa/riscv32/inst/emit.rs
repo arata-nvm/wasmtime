@@ -2,7 +2,7 @@ use crate::{
     ir::UserStackMap,
     isa::riscv32::{
         abi::Riscv32MachineDeps,
-        inst::{AluOpRRI, Inst},
+        inst::{AluOpRRI, MInst},
     },
     machinst::{Callee, FrameLayout, MachBuffer, MachInst, MachInstEmit, MachInstEmitState},
 };
@@ -17,7 +17,7 @@ pub struct EmitState {
     ctrl_plane: ControlPlane,
 }
 
-impl MachInstEmitState<Inst> for EmitState {
+impl MachInstEmitState<MInst> for EmitState {
     fn new(abi: &Callee<Riscv32MachineDeps>, ctrl_plane: ControlPlane) -> Self {
         Self {
             frame_layout: abi.frame_layout().clone(),
@@ -42,7 +42,7 @@ impl MachInstEmitState<Inst> for EmitState {
     }
 }
 
-impl MachInstEmit for Inst {
+impl MachInstEmit for MInst {
     type State = EmitState;
     type Info = EmitInfo;
 

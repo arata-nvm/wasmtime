@@ -12,32 +12,9 @@ pub use self::emit::*;
 pub mod regs;
 pub use self::regs::*;
 
-type VecArgPair = Vec<ArgPair>;
-type VecRetPair = Vec<RetPair>;
+pub use crate::isa::riscv32::lower::isle::generated_code::{AluOpRRI, MInst};
 
-#[derive(Clone, Debug)]
-pub enum Inst {
-    Args {
-        args: VecArgPair,
-    },
-    Rets {
-        rets: VecRetPair,
-    },
-    Ret,
-    AluRRI {
-        op: AluOpRRI,
-        rd: Writable<Reg>,
-        rs: Reg,
-        imm: i32,
-    },
-}
-
-#[derive(Clone, Debug)]
-pub enum AluOpRRI {
-    Addi,
-}
-
-impl MachInst for Inst {
+impl MachInst for MInst {
     type LabelUse = LabelUse;
     type ABIMachineSpec = Riscv32MachineDeps;
 
@@ -91,7 +68,7 @@ impl MachInst for Inst {
 
     fn is_included_in_clobbers(&self) -> bool {
         match self {
-            Inst::Args { .. } => false,
+            MInst::Args { .. } => false,
             _ => true,
         }
     }

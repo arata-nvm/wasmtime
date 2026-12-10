@@ -1,0 +1,7 @@
+(decl partial lower (Inst) InstOutput)
+
+(rule (lower (has_type $I32 (iconst _ (simm12 imm))))
+    (rv_addi (zero_reg) imm))
+
+(rule (lower (return args))
+    (lower_return args))

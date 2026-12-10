@@ -5,7 +5,7 @@ use crate::{
         CallConv,
         riscv32::{
             self,
-            inst::{Inst, regs::px_reg, x_reg},
+            inst::{MInst, regs::px_reg, x_reg},
         },
     },
     machinst::{
@@ -23,7 +23,7 @@ pub(crate) type Riscv32Callee = Callee<Riscv32MachineDeps>;
 pub struct Riscv32MachineDeps;
 
 impl ABIMachineSpec for Riscv32MachineDeps {
-    type I = Inst;
+    type I = MInst;
     type F = riscv32::settings::Flags;
 
     const STACK_ARG_RET_SIZE_LIMIT: u32 = 128 * 1024 * 1024;
@@ -85,7 +85,7 @@ impl ABIMachineSpec for Riscv32MachineDeps {
     }
 
     fn gen_rets(rets: Vec<RetPair>) -> Self::I {
-        Inst::Rets { rets }
+        MInst::Rets { rets }
     }
 
     fn gen_add_imm(
@@ -175,7 +175,7 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         _isa_flags: &Self::F,
         _frame_layout: &FrameLayout,
     ) -> SmallInstVec<Self::I> {
-        smallvec![Inst::Ret]
+        smallvec![MInst::Ret]
     }
 
     fn gen_probestack(_insts: &mut SmallInstVec<Self::I>, _frame_size: u32) {

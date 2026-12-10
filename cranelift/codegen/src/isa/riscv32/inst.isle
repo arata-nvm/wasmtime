@@ -1,0 +1,20 @@
+(type MInst
+    (enum
+        (Args (args VecArgPair))
+        (Rets (rets VecRetPair))
+        (Ret)
+        (AluRRI (op AluOpRRI) (rd WritableReg) (rs Reg) (imm i32))))
+
+(type AluOpRRI (enum (Addi)))
+
+(decl zero_reg () Reg)
+(extern constructor zero_reg zero_reg)
+
+(decl simm12 (i32) Imm64)
+(extern extractor simm12 simm12)
+
+(decl rv_addi (Reg i32) Reg)
+(rule (rv_addi rs imm)
+    (let ((rd WritableReg (temp_writable_reg $I32))
+        (_ Unit (emit (MInst.AluRRI (AluOpRRI.Addi) rd rs imm))))
+    rd))
