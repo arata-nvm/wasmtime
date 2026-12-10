@@ -1,6 +1,7 @@
-# Calls `f` and writes `a0` and `a1` to stdout as 8 bytes.
+# Calls `f` with the arguments set up by `set_args` and writes `a0` and `a1` to stdout as 8 bytes.
     .globl _start
 _start:
+    call set_args
     call f
     addi sp, sp, -16
     sw a0, 0(sp)

@@ -61,15 +61,12 @@ fn invoke(
     isa: &dyn TargetIsa,
     toolchain: &Toolchain,
 ) -> anyhow::Result<Vec<DataValue>> {
-    if !args.is_empty() {
-        bail!("arguments are not supported on riscv32 yet");
-    }
     let returns = &func.signature.returns;
     if returns.len() > 2 || returns.iter().any(|r| r.value_type != types::I32) {
         bail!("only up to two i32 return values are supported on riscv32 yet");
     }
 
-    let asm = assembly(func, isa)?;
+    let asm = assembly(func, args, isa)?;
 
     // Keep the files next to the current executable, under `target/`: unlike
     // the system temporary directory, it is visible to VMs such as OrbStack's.
@@ -93,8 +90,13 @@ fn invoke(
         .collect())
 }
 
-/// Compiles `func` and appends it to the startup code as the symbol `f`.
-fn assembly(func: &ir::Function, isa: &dyn TargetIsa) -> anyhow::Result<String> {
+/// Appends to the startup code `f`, the compiled `func`, and `set_args`, which
+/// loads `args` into `a0`-`a7`.
+fn assembly(
+    func: &ir::Function,
+    args: &[DataValue],
+    isa: &dyn TargetIsa,
+) -> anyhow::Result<String> {
     let mut context = Context::for_function(func.clone());
     let code = context
         .compile(isa, &mut Default::default())
@@ -107,6 +109,18 @@ fn assembly(func: &ir::Function, isa: &dyn TargetIsa) -> anyhow::Result<String> 
     for byte in code.code_buffer() {
         writeln!(asm, "    .byte {byte:#04x}")?;
     }
+
+    if args.len() > 8 {
+        bail!("only up to eight arguments are supported on riscv32 yet");
+    }
+    asm.push_str("    .balign 4\nset_args:\n");
+    for (i, arg) in args.iter().enumerate() {
+        let DataValue::I32(value) = arg else {
+            bail!("only i32 arguments are supported on riscv32 yet");
+        };
+        writeln!(asm, "    li a{i}, {value}")?;
+    }
+    asm.push_str("    ret\n");
     Ok(asm)
 }
 
