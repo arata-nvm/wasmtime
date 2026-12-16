@@ -2,7 +2,7 @@ use crate::{
     ir::UserStackMap,
     isa::riscv32::{
         abi::Riscv32MachineDeps,
-        inst::{AluOpRRI, MInst},
+        inst::{AluOpRRI, LabelUse, MInst},
     },
     machinst::{Callee, FrameLayout, MachBuffer, MachInst, MachInstEmit, MachInstEmitState},
 };
@@ -66,6 +66,13 @@ impl MachInstEmit for MInst {
                     | (rd.to_reg().to_real_reg().unwrap().hw_enc() as u32) << 7
                     | opcode;
                 code.put4(x);
+            }
+            Self::Jal { label } => {
+                let start = code.cur_offset();
+                code.use_label_at_offset(start, *label, LabelUse::Jal20);
+                code.add_uncond_branch(start, start + 4, *label);
+                // jal x0, 0
+                code.put4(0x0000006f);
             }
         }
 

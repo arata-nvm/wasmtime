@@ -15,10 +15,10 @@ impl LowerBackend for Riscv32Backend {
 
     fn lower_branch(
         &self,
-        _ctx: &mut Lower<Self::MInst>,
-        _inst: Inst,
-        _targets: &[MachLabel],
+        ctx: &mut Lower<Self::MInst>,
+        inst: Inst,
+        targets: &[MachLabel],
     ) -> Option<()> {
-        todo!()
+        isle::lower_branch(ctx, self, inst, targets)
     }
 }

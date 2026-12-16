@@ -27,17 +27,19 @@ impl MachInst for MInst {
                     collector.reg_fixed_use(vreg, *preg);
                 }
             }
+            Self::Ret => {}
             Self::AluRRI { rd, rs, .. } => {
                 collector.reg_def(rd);
                 collector.reg_use(rs);
             }
+            Self::Jal { .. } => {}
             _ => todo!(),
         }
     }
 
     fn is_move(&self) -> Option<(Writable<Reg>, Reg)> {
         match self {
-            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } => None,
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Jal { .. } => None,
         }
     }
 
@@ -45,12 +47,13 @@ impl MachInst for MInst {
         match self {
             Self::Args { .. } | Self::AluRRI { .. } => MachTerminator::None,
             Self::Rets { .. } | Self::Ret => MachTerminator::Ret,
+            Self::Jal { .. } => MachTerminator::Branch,
         }
     }
 
     fn is_trap(&self) -> bool {
         match self {
-            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } => false,
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Jal { .. } => false,
         }
     }
 
@@ -60,7 +63,7 @@ impl MachInst for MInst {
 
     fn call_type(&self) -> CallType {
         match self {
-            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } => {
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Jal { .. } => {
                 CallType::None
             }
         }
@@ -94,8 +97,8 @@ impl MachInst for MInst {
         todo!()
     }
 
-    fn gen_jump(_target: MachLabel) -> Self {
-        todo!()
+    fn gen_jump(target: MachLabel) -> Self {
+        Self::Jal { label: target }
     }
 
     fn gen_nop(_preferred_size: usize) -> Self {
@@ -127,25 +130,37 @@ impl MachInst for MInst {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LabelUse {}
+pub enum LabelUse {
+    Jal20,
+}
 
 impl MachInstLabelUse for LabelUse {
     const ALIGN: CodeOffset = 4;
 
     fn max_pos_range(self) -> CodeOffset {
-        todo!()
+        match self {
+            Self::Jal20 => (1 << 20) - 2,
+        }
     }
 
     fn max_neg_range(self) -> CodeOffset {
-        todo!()
+        match self {
+            Self::Jal20 => 1 << 20,
+        }
     }
 
     fn patch_size(self) -> CodeOffset {
-        todo!()
+        4
     }
 
-    fn patch(self, _buffer: &mut [u8], _use_offset: CodeOffset, _label_offset: CodeOffset) {
-        todo!()
+    fn patch(self, buffer: &mut [u8], use_offset: CodeOffset, label_offset: CodeOffset) {
+        let offset = label_offset.wrapping_sub(use_offset);
+        let imm = ((offset >> 20) & 0x1) << 31
+            | ((offset >> 1) & 0x3ff) << 21
+            | ((offset >> 11) & 0x1) << 20
+            | ((offset >> 12) & 0xff) << 12;
+        let insn = u32::from_le_bytes(buffer[..4].try_into().unwrap());
+        buffer[..4].copy_from_slice(&(insn | imm).to_le_bytes());
     }
 
     fn supports_veneer(self) -> bool {
@@ -157,7 +172,7 @@ impl MachInstLabelUse for LabelUse {
     }
 
     fn worst_case_veneer_size() -> CodeOffset {
-        todo!()
+        0
     }
 
     fn generate_veneer(self, _buffer: &mut [u8], _veneer_offset: CodeOffset) -> (CodeOffset, Self) {

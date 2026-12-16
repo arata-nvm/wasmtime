@@ -62,3 +62,12 @@ pub(crate) fn lower(
     let mut ctx = RV32IsleContext { lower_ctx, backend };
     generated_code::constructor_lower(&mut ctx, inst)
 }
+pub(crate) fn lower_branch(
+    lower_ctx: &mut Lower<MInst>,
+    backend: &Riscv32Backend,
+    inst: Inst,
+    targets: &MachLabelSlice,
+) -> Option<()> {
+    let mut ctx = RV32IsleContext { lower_ctx, backend };
+    generated_code::constructor_lower_branch(&mut ctx, inst, targets)
+}

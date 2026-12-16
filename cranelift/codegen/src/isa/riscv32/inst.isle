@@ -3,7 +3,8 @@
         (Args (args VecArgPair))
         (Rets (rets VecRetPair))
         (Ret)
-        (AluRRI (op AluOpRRI) (rd WritableReg) (rs Reg) (imm i32))))
+        (AluRRI (op AluOpRRI) (rd WritableReg) (rs Reg) (imm i32))
+        (Jal (label MachLabel))))
 
 (type AluOpRRI (enum (Addi)))
 
@@ -18,3 +19,7 @@
     (let ((rd WritableReg (temp_writable_reg $I32))
         (_ Unit (emit (MInst.AluRRI (AluOpRRI.Addi) rd rs imm))))
     rd))
+
+(decl rv_j (MachLabel) Unit)
+(rule (rv_j label)
+    (emit (MInst.Jal label)))
