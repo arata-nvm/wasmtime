@@ -162,7 +162,7 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         _call_conv: CallConv,
         flags: &settings::Flags,
         _sig: &Signature,
-        _regs: &[Writable<RealReg>],
+        regs: &[Writable<RealReg>],
         function_calls: FunctionCalls,
         incoming_args_size: u32,
         tail_args_size: u32,
@@ -170,6 +170,14 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         fixed_frame_storage_size: u32,
         outgoing_args_size: u32,
     ) -> FrameLayout {
+        let mut clobbered_callee_saves: Vec<Writable<RealReg>> = regs
+            .iter()
+            .cloned()
+            .filter(|reg| CALLEE_SAVED_INT_REGS.contains(reg.to_reg().into()))
+            .collect();
+        clobbered_callee_saves.sort_unstable();
+        let clobber_size = (clobbered_callee_saves.len() as u32 * 4).next_multiple_of(STACK_ALIGN);
+
         let has_calls = function_calls != FunctionCalls::None;
         let has_stack_args = incoming_args_size > 0;
         let has_fixed_frame_storage = fixed_frame_storage_size > 0;
@@ -177,6 +185,7 @@ impl ABIMachineSpec for Riscv32MachineDeps {
             || has_calls
             || has_stack_args
             || has_fixed_frame_storage
+            || clobber_size > 0
         {
             SETUP_AREA_SIZE
         } else {
@@ -188,11 +197,11 @@ impl ABIMachineSpec for Riscv32MachineDeps {
             incoming_args_size,
             tail_args_size,
             setup_area_size,
-            clobber_size: 0,
+            clobber_size,
             fixed_frame_storage_size,
             stackslots_size,
             outgoing_args_size,
-            clobbered_callee_saves: vec![],
+            clobbered_callee_saves,
             function_calls,
         }
     }
@@ -285,8 +294,19 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         _flags: &settings::Flags,
         frame_layout: &FrameLayout,
     ) -> SmallVec<[Self::I; 16]> {
-        let size = frame_layout.fixed_frame_storage_size as i32;
-        Self::gen_sp_reg_adjust(-size).into_iter().collect()
+        let mut insts = SmallVec::new();
+        let stack_size = frame_layout.clobber_size
+            + frame_layout.fixed_frame_storage_size
+            + frame_layout.outgoing_args_size;
+        insts.extend(Self::gen_sp_reg_adjust(-(stack_size as i32)));
+        for (n, reg) in (1u32..).zip(&frame_layout.clobbered_callee_saves) {
+            insts.push(MInst::Store {
+                src: reg.to_reg().into(),
+                base: stack_reg(),
+                offset: (stack_size - n * 4) as i32,
+            });
+        }
+        insts
     }
 
     fn gen_clobber_restore(
@@ -294,8 +314,19 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         _flags: &settings::Flags,
         frame_layout: &FrameLayout,
     ) -> SmallVec<[Self::I; 16]> {
-        let size = frame_layout.fixed_frame_storage_size as i32;
-        Self::gen_sp_reg_adjust(size).into_iter().collect()
+        let mut insts = SmallVec::new();
+        let stack_size = frame_layout.clobber_size
+            + frame_layout.fixed_frame_storage_size
+            + frame_layout.outgoing_args_size;
+        for (n, reg) in (1u32..).zip(&frame_layout.clobbered_callee_saves) {
+            insts.push(MInst::Load {
+                rd: Writable::from_reg(reg.to_reg().into()),
+                base: stack_reg(),
+                offset: (stack_size - n * 4) as i32,
+            });
+        }
+        insts.extend(Self::gen_sp_reg_adjust(stack_size as i32));
+        insts
     }
 
     fn gen_memcpy<F: FnMut(Type) -> Writable<Reg>>(
@@ -355,6 +386,20 @@ const CALLER_SAVED_INT_REGS: PRegSet = PRegSet::empty()
     .with(px_reg(30))
     .with(px_reg(31));
 
+/// `s1`, and `s2`-`s11`
+const CALLEE_SAVED_INT_REGS: PRegSet = PRegSet::empty()
+    .with(px_reg(9))
+    .with(px_reg(18))
+    .with(px_reg(19))
+    .with(px_reg(20))
+    .with(px_reg(21))
+    .with(px_reg(22))
+    .with(px_reg(23))
+    .with(px_reg(24))
+    .with(px_reg(25))
+    .with(px_reg(26))
+    .with(px_reg(27));
+
 /// `ra`, `t0`-`t6`, and `a0`-`a7`.
 const CALL_CLOBBERS: PRegSet = PRegSet::empty()
     .with(px_reg(1))
@@ -377,7 +422,7 @@ const CALL_CLOBBERS: PRegSet = PRegSet::empty()
 const fn create_machine_env() -> MachineEnv {
     MachineEnv {
         preferred_regs_by_class: [CALLER_SAVED_INT_REGS, PRegSet::empty(), PRegSet::empty()],
-        non_preferred_regs_by_class: [PRegSet::empty(), PRegSet::empty(), PRegSet::empty()],
+        non_preferred_regs_by_class: [CALLEE_SAVED_INT_REGS, PRegSet::empty(), PRegSet::empty()],
         scratch_by_class: [None, None, None],
         fixed_stack_slots: vec![],
     }
