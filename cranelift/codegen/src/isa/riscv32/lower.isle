@@ -22,3 +22,12 @@
 
 (rule (lower_branch (jump _) (single_target label))
     (rv_j label))
+
+(rule (lower (call (func_ref_data sig_ref name _ false) args))
+    (let ((output ValueRegsVec (gen_call_output sig_ref))
+        (abi Sig (abi_sig sig_ref))
+        (uses CallArgList (gen_call_args abi args))
+        (defs CallRetList (gen_call_rets abi output))
+        (info BoxCallInfo (gen_call_info abi name uses defs (try_call_none) false))
+        (_ Unit (emit_side_effect (call_impl info))))
+    output))

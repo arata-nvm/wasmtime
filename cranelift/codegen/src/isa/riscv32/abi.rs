@@ -322,7 +322,7 @@ impl ABIMachineSpec for Riscv32MachineDeps {
     }
 
     fn get_regs_clobbered_by_call(_call_conv_of_callee: CallConv, _is_exception: bool) -> PRegSet {
-        todo!()
+        CALL_CLOBBERS
     }
 
     fn get_ext_mode(
@@ -340,6 +340,25 @@ impl ABIMachineSpec for Riscv32MachineDeps {
 
 /// `t1`-`t2`, `a0`-`a7`, and `t3`-`t6`
 const CALLER_SAVED_INT_REGS: PRegSet = PRegSet::empty()
+    .with(px_reg(6))
+    .with(px_reg(7))
+    .with(px_reg(10))
+    .with(px_reg(11))
+    .with(px_reg(12))
+    .with(px_reg(13))
+    .with(px_reg(14))
+    .with(px_reg(15))
+    .with(px_reg(16))
+    .with(px_reg(17))
+    .with(px_reg(28))
+    .with(px_reg(29))
+    .with(px_reg(30))
+    .with(px_reg(31));
+
+/// `ra`, `t0`-`t6`, and `a0`-`a7`.
+const CALL_CLOBBERS: PRegSet = PRegSet::empty()
+    .with(px_reg(1))
+    .with(px_reg(5))
     .with(px_reg(6))
     .with(px_reg(7))
     .with(px_reg(10))

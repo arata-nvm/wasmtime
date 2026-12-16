@@ -12,8 +12,8 @@ use crate::{
     },
     isa::riscv32::{Riscv32Backend, inst::*},
     machinst::{
-        ArgPair, CallArgList, CallRetList, InstOutput, MachInst, VCodeConstant, VCodeConstantData,
-        isle::*,
+        ArgPair, CallArgList, CallInfo, CallRetList, InstOutput, MachInst, VCodeConstant,
+        VCodeConstantData, isle::*,
     },
 };
 use alloc::boxed::Box;
@@ -21,6 +21,7 @@ use alloc::vec::Vec;
 use regalloc2::PReg;
 
 type VecArgPair = Vec<ArgPair>;
+type BoxCallInfo = Box<CallInfo<ExternalName>>;
 
 pub(crate) struct RV32IsleContext<'a, 'b, I, B>
 where
@@ -36,6 +37,28 @@ impl generated_code::Context for RV32IsleContext<'_, '_, MInst, Riscv32Backend> 
 
     fn emit(&mut self, inst: &MInst) -> Unit {
         self.lower_ctx.emit(inst.clone());
+    }
+
+    fn gen_call_info(
+        &mut self,
+        sig: Sig,
+        dest: ExternalName,
+        uses: CallArgList,
+        defs: CallRetList,
+        try_call_info: Option<TryCallInfo>,
+        patchable: bool,
+    ) -> BoxCallInfo {
+        let sig_data = &self.lower_ctx.sigs()[sig];
+        let stack_ret_space = sig_data.sized_stack_ret_space();
+        let stack_arg_space = sig_data.sized_stack_arg_space();
+        self.lower_ctx
+            .abi_mut()
+            .accumulate_outgoing_args_size(stack_ret_space + stack_arg_space);
+
+        Box::new(
+            self.lower_ctx
+                .gen_call_info(sig, dest, uses, defs, try_call_info, patchable),
+        )
     }
 
     fn gen_stack_addr(&mut self, slot: StackSlot, offset: Offset32) -> Reg {

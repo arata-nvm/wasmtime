@@ -50,18 +50,31 @@ impl MachInst for MInst {
             }
             Self::Jal { .. } => {}
             Self::Udf { .. } => {}
+            Self::Call { info } => {
+                let CallInfo { uses, defs, .. } = &mut **info;
+                for CallArgPair { vreg, preg } in uses {
+                    collector.reg_fixed_use(vreg, *preg);
+                }
+                for CallRetPair { vreg, location } in defs {
+                    match location {
+                        RetLocation::Reg(preg, ..) => collector.reg_fixed_def(vreg, *preg),
+                        RetLocation::Stack(..) => collector.any_def(vreg),
+                    }
+                }
+                collector.reg_clobbers(info.clobbers);
+            }
         }
     }
 
     fn is_move(&self) -> Option<(Writable<Reg>, Reg)> {
         match self {
-            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Lui { .. } | Self::Load { .. } | Self::Store { .. } | Self::Jal { .. } | Self::Udf { .. } => None,
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Lui { .. } | Self::Load { .. } | Self::Store { .. } | Self::Jal { .. } | Self::Udf { .. } | Self::Call { .. } => None,
         }
     }
 
     fn is_term(&self) -> MachTerminator {
         match self {
-            Self::Args { .. } | Self::AluRRI { .. } | Self::Lui { .. } | Self::Load { .. } | Self::Store { .. } | Self::Udf { .. } => MachTerminator::None,
+            Self::Args { .. } | Self::AluRRI { .. } | Self::Lui { .. } | Self::Load { .. } | Self::Store { .. } | Self::Udf { .. } | Self::Call { .. } => MachTerminator::None,
             Self::Rets { .. } | Self::Ret => MachTerminator::Ret,
             Self::Jal { .. } => MachTerminator::Branch,
         }
@@ -80,6 +93,7 @@ impl MachInst for MInst {
             Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Lui { .. } | Self::Load { .. } | Self::Store { .. } | Self::Jal { .. } | Self::Udf { .. } => {
                 CallType::None
             }
+            Self::Call { .. } => CallType::Regular,
         }
     }
 

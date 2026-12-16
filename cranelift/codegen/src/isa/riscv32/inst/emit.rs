@@ -1,4 +1,5 @@
 use crate::{
+    binemit::Reloc,
     ir::UserStackMap,
     isa::riscv32::{
         abi::Riscv32MachineDeps,
@@ -100,6 +101,14 @@ impl MachInstEmit for MInst {
                 code.add_uncond_branch(start, start + 4, *label);
                 // jal x0, 0
                 code.put4(0x0000006f);
+            }
+            Self::Call { info } => {
+                code.add_reloc(Reloc::RiscvCallPlt, &info.dest, 0);
+                // auipc ra, 0
+                code.put4(0x00000097);
+                // jalr ra, 0(ra)
+                code.put4(0x000080e7);
+                code.add_call_site();
             }
             Self::Udf { trap_code } => {
                 code.add_trap(*trap_code);
