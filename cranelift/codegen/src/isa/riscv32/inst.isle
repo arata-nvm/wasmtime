@@ -9,7 +9,8 @@
         (Store (src Reg) (base Reg) (offset i32))
         (Jal (label MachLabel))
         (Udf (trap_code TrapCode))
-        (Call (info BoxCallInfo))))
+        (Call (info BoxCallInfo))
+        (LoadExtName (rd WritableReg) (name BoxExternalName) (offset i64))))
 
 (type BoxCallInfo (primitive BoxCallInfo))
 
@@ -92,3 +93,9 @@
 (decl call_impl (BoxCallInfo) SideEffectNoResult)
 (rule (call_impl info)
     (SideEffectNoResult.Inst (MInst.Call info)))
+
+(decl load_ext_name (BoxExternalName i64) Reg)
+(rule (load_ext_name name offset)
+    (let ((rd WritableReg (temp_writable_reg $I32))
+        (_ Unit (emit (MInst.LoadExtName rd name offset))))
+    rd))

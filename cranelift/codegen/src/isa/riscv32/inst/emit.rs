@@ -47,7 +47,7 @@ impl MachInstEmit for MInst {
     type State = EmitState;
     type Info = EmitInfo;
 
-    fn emit(&self, code: &mut MachBuffer<Self>, _info: &Self::Info, _state: &mut Self::State) {
+    fn emit(&self, code: &mut MachBuffer<Self>, _info: &Self::Info, state: &mut Self::State) {
         let start = code.cur_offset();
 
         match self {
@@ -74,6 +74,18 @@ impl MachInstEmit for MInst {
                     | (rd.to_reg().to_real_reg().unwrap().hw_enc() as u32) << 7
                     | 0x37;
                 code.put4(x);
+            }
+            Self::LoadExtName { rd, name, offset } => {
+                let rd = rd.to_reg().to_real_reg().unwrap().hw_enc() as u32;
+                // label:
+                let label = code.get_label();
+                code.bind_label(label, &mut state.ctrl_plane);
+                // auipc rd, 0 # R_RISCV_PCREL_HI20 (name)
+                code.add_reloc(Reloc::RiscvPCRelHi20, &**name, *offset);
+                code.put4(rd << 7 | 0x17);
+                // addi rd, rd, 0 # R_RISCV_PCREL_LO12_I (label)
+                code.add_reloc(Reloc::RiscvPCRelLo12I, &label, 0);
+                code.put4(rd << 15 | rd << 7 | 0x13);
             }
             Self::Load { rd, base, offset } => {
                 // lw rd, offset(base)

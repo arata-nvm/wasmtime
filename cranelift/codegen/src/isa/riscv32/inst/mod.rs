@@ -37,7 +37,7 @@ impl MachInst for MInst {
                 collector.reg_def(rd);
                 collector.reg_use(rs);
             }
-            Self::Lui { rd, .. } => {
+            Self::Lui { rd, .. } | Self::LoadExtName { rd, .. } => {
                 collector.reg_def(rd);
             }
             Self::Load { rd, base, .. } => {
@@ -68,13 +68,13 @@ impl MachInst for MInst {
 
     fn is_move(&self) -> Option<(Writable<Reg>, Reg)> {
         match self {
-            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Lui { .. } | Self::Load { .. } | Self::Store { .. } | Self::Jal { .. } | Self::Udf { .. } | Self::Call { .. } => None,
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Lui { .. } | Self::LoadExtName { .. } | Self::Load { .. } | Self::Store { .. } | Self::Jal { .. } | Self::Udf { .. } | Self::Call { .. } => None,
         }
     }
 
     fn is_term(&self) -> MachTerminator {
         match self {
-            Self::Args { .. } | Self::AluRRI { .. } | Self::Lui { .. } | Self::Load { .. } | Self::Store { .. } | Self::Udf { .. } | Self::Call { .. } => MachTerminator::None,
+            Self::Args { .. } | Self::AluRRI { .. } | Self::Lui { .. } | Self::LoadExtName { .. } | Self::Load { .. } | Self::Store { .. } | Self::Udf { .. } | Self::Call { .. } => MachTerminator::None,
             Self::Rets { .. } | Self::Ret => MachTerminator::Ret,
             Self::Jal { .. } => MachTerminator::Branch,
         }
@@ -90,7 +90,7 @@ impl MachInst for MInst {
 
     fn call_type(&self) -> CallType {
         match self {
-            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Lui { .. } | Self::Load { .. } | Self::Store { .. } | Self::Jal { .. } | Self::Udf { .. } => {
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Lui { .. } | Self::LoadExtName { .. } | Self::Load { .. } | Self::Store { .. } | Self::Jal { .. } | Self::Udf { .. } => {
                 CallType::None
             }
             Self::Call { .. } => CallType::Regular,
@@ -145,7 +145,7 @@ impl MachInst for MInst {
     }
 
     fn worst_case_size() -> CodeOffset {
-        4
+        8
     }
 
     fn worst_case_island_growth() -> CodeOffset {
