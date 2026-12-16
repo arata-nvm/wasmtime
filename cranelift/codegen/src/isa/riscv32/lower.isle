@@ -6,6 +6,9 @@
 (rule (lower (return args))
     (lower_return args))
 
+(rule (lower (trap code))
+    (udf code))
+
 (decl partial lower_branch (Inst MachLabelSlice) Unit)
 
 (rule (lower_branch (jump _) (single_target label))

@@ -4,7 +4,8 @@
         (Rets (rets VecRetPair))
         (Ret)
         (AluRRI (op AluOpRRI) (rd WritableReg) (rs Reg) (imm i32))
-        (Jal (label MachLabel))))
+        (Jal (label MachLabel))
+        (Udf (trap_code TrapCode))))
 
 (type AluOpRRI (enum (Addi)))
 
@@ -23,3 +24,8 @@
 (decl rv_j (MachLabel) Unit)
 (rule (rv_j label)
     (emit (MInst.Jal label)))
+
+;; `udf` is encoded as an all-zero (illegal) instruction.
+(decl udf (TrapCode) InstOutput)
+(rule (udf code)
+    (side_effect (SideEffectNoResult.Inst (MInst.Udf code))))

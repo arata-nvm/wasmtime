@@ -33,28 +33,27 @@ impl MachInst for MInst {
                 collector.reg_use(rs);
             }
             Self::Jal { .. } => {}
+            Self::Udf { .. } => {}
             _ => todo!(),
         }
     }
 
     fn is_move(&self) -> Option<(Writable<Reg>, Reg)> {
         match self {
-            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Jal { .. } => None,
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Jal { .. } | Self::Udf { .. } => None,
         }
     }
 
     fn is_term(&self) -> MachTerminator {
         match self {
-            Self::Args { .. } | Self::AluRRI { .. } => MachTerminator::None,
+            Self::Args { .. } | Self::AluRRI { .. } | Self::Udf { .. } => MachTerminator::None,
             Self::Rets { .. } | Self::Ret => MachTerminator::Ret,
             Self::Jal { .. } => MachTerminator::Branch,
         }
     }
 
     fn is_trap(&self) -> bool {
-        match self {
-            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Jal { .. } => false,
-        }
+        matches!(self, Self::Udf { .. })
     }
 
     fn is_args(&self) -> bool {
@@ -63,7 +62,7 @@ impl MachInst for MInst {
 
     fn call_type(&self) -> CallType {
         match self {
-            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Jal { .. } => {
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Jal { .. } | Self::Udf { .. } => {
                 CallType::None
             }
         }

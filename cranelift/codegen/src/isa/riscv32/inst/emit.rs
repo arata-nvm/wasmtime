@@ -74,6 +74,10 @@ impl MachInstEmit for MInst {
                 // jal x0, 0
                 code.put4(0x0000006f);
             }
+            Self::Udf { trap_code } => {
+                code.add_trap(*trap_code);
+                code.put_data(Self::TRAP_OPCODE);
+            }
         }
 
         debug_assert!(
