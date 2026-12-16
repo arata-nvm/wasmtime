@@ -6,10 +6,11 @@
 //! commands to use.
 
 use anyhow::{Context as _, bail};
-use cranelift_codegen::Context;
+use cranelift_codegen::binemit::Reloc;
 use cranelift_codegen::data_value::DataValue;
-use cranelift_codegen::ir::{self, types};
+use cranelift_codegen::ir::{self, ExternalName, UserFuncName, types};
 use cranelift_codegen::isa::TargetIsa;
+use cranelift_codegen::{Context, RelocTarget};
 use cranelift_reader::{TestFile, parse_run_command};
 use std::fmt::Write as _;
 use std::path::Path;
@@ -48,7 +49,9 @@ pub fn run(testfile: &TestFile, isa: &dyn TargetIsa, toolchain: &Toolchain) -> a
                 continue;
             };
             command
-                .run(|_, args| invoke(func, args, isa, toolchain).map_err(|e| format!("{e:?}")))
+                .run(|_, args| {
+                    invoke(testfile, func, args, isa, toolchain).map_err(|e| format!("{e:?}"))
+                })
                 .map_err(|s| anyhow::anyhow!("{s}"))?;
         }
     }
@@ -56,6 +59,7 @@ pub fn run(testfile: &TestFile, isa: &dyn TargetIsa, toolchain: &Toolchain) -> a
 }
 
 fn invoke(
+    testfile: &TestFile,
     func: &ir::Function,
     args: &[DataValue],
     isa: &dyn TargetIsa,
@@ -66,7 +70,7 @@ fn invoke(
         bail!("only up to two i32 return values are supported on riscv32 yet");
     }
 
-    let asm = assembly(func, args, isa)?;
+    let asm = assembly(testfile, func, args, isa)?;
 
     // Keep the files next to the current executable, under `target/`: unlike
     // the system temporary directory, it is visible to VMs such as OrbStack's.
@@ -90,24 +94,48 @@ fn invoke(
         .collect())
 }
 
-/// Appends to the startup code `f`, the compiled `func`, and `set_args`, which
-/// loads `args` into `a0`-`a7`.
+/// Appends to the startup code every function of `testfile` (so that they can
+/// call each other), with `func` also labelled `f`, and `set_args`, which loads
+/// `args` into `a0`-`a7`. The linker resolves the calls.
 fn assembly(
+    testfile: &TestFile,
     func: &ir::Function,
     args: &[DataValue],
     isa: &dyn TargetIsa,
 ) -> anyhow::Result<String> {
-    let mut context = Context::for_function(func.clone());
-    let code = context
-        .compile(isa, &mut Default::default())
-        .map_err(|e| anyhow::anyhow!("{:?}", e.inner))?;
-    if !code.buffer.relocs().is_empty() {
-        bail!("relocations are not supported on riscv32 yet");
-    }
+    let mut asm = format!("{START}\n");
+    for (i, (callee, _)) in testfile.functions.iter().enumerate() {
+        let mut context = Context::for_function(callee.clone());
+        let code = context
+            .compile(isa, &mut Default::default())
+            .map_err(|e| anyhow::anyhow!("{:?}", e.inner))?;
 
-    let mut asm = format!("{START}\n    .balign 4\nf:\n");
-    for byte in code.code_buffer() {
-        writeln!(asm, "    .byte {byte:#04x}")?;
+        asm.push_str("    .balign 4\n");
+        if std::ptr::eq(callee, func) {
+            asm.push_str("f:\n");
+        }
+        writeln!(asm, "fn{i}:")?;
+        for byte in code.code_buffer() {
+            writeln!(asm, "    .byte {byte:#04x}")?;
+        }
+        for reloc in code.buffer.relocs() {
+            let (Reloc::RiscvCallPlt, RelocTarget::ExternalName(ExternalName::TestCase(name))) =
+                (reloc.kind, &reloc.target)
+            else {
+                bail!("only calls to `%name` functions are supported on riscv32 yet");
+            };
+            // Functions may share a name; the first one is the target.
+            let target = testfile
+                .functions
+                .iter()
+                .position(|(f, _)| matches!(&f.name, UserFuncName::Testcase(n) if n == name))
+                .with_context(|| format!("undefined function {name}"))?;
+            writeln!(
+                asm,
+                "    .reloc fn{i} + {}, R_RISCV_CALL_PLT, fn{target}",
+                reloc.offset
+            )?;
+        }
     }
 
     if args.len() > 8 {
