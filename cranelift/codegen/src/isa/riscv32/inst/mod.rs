@@ -35,6 +35,14 @@ impl MachInst for MInst {
             Self::Lui { rd, .. } => {
                 collector.reg_def(rd);
             }
+            Self::Load { rd, base, .. } => {
+                collector.reg_def(rd);
+                collector.reg_use(base);
+            }
+            Self::Store { src, base, .. } => {
+                collector.reg_use(src);
+                collector.reg_use(base);
+            }
             Self::Jal { .. } => {}
             Self::Udf { .. } => {}
             _ => todo!(),
@@ -43,13 +51,13 @@ impl MachInst for MInst {
 
     fn is_move(&self) -> Option<(Writable<Reg>, Reg)> {
         match self {
-            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Lui { .. } | Self::Jal { .. } | Self::Udf { .. } => None,
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Lui { .. } | Self::Load { .. } | Self::Store { .. } | Self::Jal { .. } | Self::Udf { .. } => None,
         }
     }
 
     fn is_term(&self) -> MachTerminator {
         match self {
-            Self::Args { .. } | Self::AluRRI { .. } | Self::Lui { .. } | Self::Udf { .. } => MachTerminator::None,
+            Self::Args { .. } | Self::AluRRI { .. } | Self::Lui { .. } | Self::Load { .. } | Self::Store { .. } | Self::Udf { .. } => MachTerminator::None,
             Self::Rets { .. } | Self::Ret => MachTerminator::Ret,
             Self::Jal { .. } => MachTerminator::Branch,
         }
@@ -65,7 +73,7 @@ impl MachInst for MInst {
 
     fn call_type(&self) -> CallType {
         match self {
-            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Lui { .. } | Self::Jal { .. } | Self::Udf { .. } => {
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Lui { .. } | Self::Load { .. } | Self::Store { .. } | Self::Jal { .. } | Self::Udf { .. } => {
                 CallType::None
             }
         }
@@ -79,7 +87,7 @@ impl MachInst for MInst {
     }
 
     fn is_mem_access(&self) -> bool {
-        todo!()
+        matches!(self, Self::Load { .. } | Self::Store { .. })
     }
 
     fn gen_move(_to_reg: Writable<Reg>, _from_reg: Reg, _ty: Type) -> Self {

@@ -3,6 +3,12 @@
 (rule (lower (has_type $I32 (iconst _ imm)))
     (load_const_i32 (imm64_to_i32 imm)))
 
+(rule (lower (has_type $I32 (load _ (little_or_native_endian flags) addr offset)))
+    (load_at addr offset))
+
+(rule (lower (store (little_or_native_endian flags) src @ (value_type $I32) addr offset))
+    (store_at src addr offset))
+
 (rule (lower (return args))
     (lower_return args))
 

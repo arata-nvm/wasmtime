@@ -5,6 +5,8 @@
         (Ret)
         (AluRRI (op AluOpRRI) (rd WritableReg) (rs Reg) (imm i32))
         (Lui (rd WritableReg) (imm i32))
+        (Load (rd WritableReg) (base Reg) (offset i32))
+        (Store (src Reg) (base Reg) (offset i32))
         (Jal (label MachLabel))
         (Udf (trap_code TrapCode))))
 
@@ -20,6 +22,9 @@
 (extern constructor const_hi20 const_hi20)
 (decl pure const_lo12 (i32) i32)
 (extern constructor const_lo12 const_lo12)
+
+(decl pure partial i32_to_simm12 (i32) i32)
+(extern constructor i32_to_simm12 i32_to_simm12)
 
 (decl rv_addi (Reg i32) Reg)
 (rule (rv_addi rs imm)
@@ -52,3 +57,25 @@
     (let ((rd WritableReg (temp_writable_reg $I32))
         (_ Unit (emit (MInst.Lui rd imm))))
     rd))
+
+(decl rv_lw (Reg i32) Reg)
+(rule (rv_lw base offset)
+    (let ((rd WritableReg (temp_writable_reg $I32))
+        (_ Unit (emit (MInst.Load rd base offset))))
+    rd))
+
+(decl rv_sw (Reg Reg i32) InstOutput)
+(rule (rv_sw src base offset)
+    (side_effect (SideEffectNoResult.Inst (MInst.Store src base offset))))
+
+;; `lw` from `addr + offset` (the offset must fit in 12 bits).
+(decl load_at (Value Offset32) Reg)
+(rule (load_at addr offset)
+    (if-let imm (i32_to_simm12 (offset32_to_i32 offset)))
+    (rv_lw addr imm))
+
+;; `sw` to `addr + offset` (the offset must fit in 12 bits).
+(decl store_at (Reg Value Offset32) InstOutput)
+(rule (store_at src addr offset)
+    (if-let imm (i32_to_simm12 (offset32_to_i32 offset)))
+    (rv_sw src addr imm))

@@ -74,6 +74,26 @@ impl MachInstEmit for MInst {
                     | 0x37;
                 code.put4(x);
             }
+            Self::Load { rd, base, offset } => {
+                // lw rd, offset(base)
+                let x = (*offset as u32) << 20
+                    | (base.to_real_reg().unwrap().hw_enc() as u32) << 15
+                    | 0x2 << 12
+                    | (rd.to_reg().to_real_reg().unwrap().hw_enc() as u32) << 7
+                    | 0x03;
+                code.put4(x);
+            }
+            Self::Store { src, base, offset } => {
+                // sw src, offset(base)
+                let imm = *offset as u32;
+                let x = ((imm >> 5) & 0x7f) << 25
+                    | (src.to_real_reg().unwrap().hw_enc() as u32) << 20
+                    | (base.to_real_reg().unwrap().hw_enc() as u32) << 15
+                    | 0x2 << 12
+                    | (imm & 0x1f) << 7
+                    | 0x23;
+                code.put4(x);
+            }
             Self::Jal { label } => {
                 let start = code.cur_offset();
                 code.use_label_at_offset(start, *label, LabelUse::Jal20);

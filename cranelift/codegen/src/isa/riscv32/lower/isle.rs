@@ -53,6 +53,10 @@ impl generated_code::Context for RV32IsleContext<'_, '_, MInst, Riscv32Backend> 
     fn const_lo12(&mut self, c: i32) -> i32 {
         (c << 20) >> 20
     }
+
+    fn i32_to_simm12(&mut self, imm: i32) -> Option<i32> {
+        (-2048..=2047).contains(&imm).then_some(imm)
+    }
 }
 
 impl RV32IsleContext<'_, '_, MInst, Riscv32Backend> {
