@@ -10,6 +10,21 @@ pub const fn zero_reg() -> Reg {
 }
 
 #[inline]
+pub const fn link_reg() -> Reg {
+    x_reg(1)
+}
+
+#[inline]
+pub const fn stack_reg() -> Reg {
+    x_reg(2)
+}
+
+#[inline]
+pub const fn fp_reg() -> Reg {
+    x_reg(8)
+}
+
+#[inline]
 pub const fn px_reg(enc: usize) -> PReg {
     PReg::new(enc, RegClass::Int)
 }

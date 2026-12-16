@@ -5,18 +5,25 @@ use crate::{
         CallConv,
         riscv32::{
             self,
-            inst::{MInst, regs::px_reg, x_reg},
+            inst::{AluOpRRI, MInst, fp_reg, link_reg, px_reg, stack_reg, x_reg},
         },
     },
     machinst::{
         ABIArg, ABIArgLocation, ABIMachineSpec, ArgPair, ArgsAccumulator, ArgsOrRets, Callee,
-        FrameLayout, FunctionCalls, RealReg, Reg, RetPair, SmallInstVec, StackAMode, Writable,
+        FrameLayout, FunctionCalls, MachInst, RealReg, Reg, RetPair, SmallInstVec, StackAMode,
+        Writable,
     },
     settings,
 };
 use alloc::vec::Vec;
 use regalloc2::{MachineEnv, PRegSet, RegClass};
 use smallvec::{SmallVec, smallvec};
+
+/// Required alignment of `sp`.
+const STACK_ALIGN: u32 = 16;
+
+/// Size of the area holding the saved `ra` and `s0`, padded to keep `sp` aligned.
+const SETUP_AREA_SIZE: u32 = STACK_ALIGN;
 
 pub(crate) type Riscv32Callee = Callee<Riscv32MachineDeps>;
 
@@ -33,7 +40,7 @@ impl ABIMachineSpec for Riscv32MachineDeps {
     }
 
     fn stack_align(_call_conv: CallConv) -> u32 {
-        16
+        STACK_ALIGN
     }
 
     fn compute_arg_locs(
@@ -122,13 +129,25 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         todo!()
     }
 
-    fn gen_sp_reg_adjust(_amount: i32) -> SmallInstVec<Self::I> {
-        todo!()
+    fn gen_sp_reg_adjust(amount: i32) -> SmallInstVec<Self::I> {
+        if amount == 0 {
+            return SmallVec::new();
+        }
+        assert!(
+            (-2048..2048).contains(&amount),
+            "stack adjustments beyond 12 bits are not supported yet"
+        );
+        smallvec![MInst::AluRRI {
+            op: AluOpRRI::Addi,
+            rd: Writable::from_reg(stack_reg()),
+            rs: stack_reg(),
+            imm: amount,
+        }]
     }
 
     fn compute_frame_layout(
         _call_conv: CallConv,
-        _flags: &settings::Flags,
+        flags: &settings::Flags,
         _sig: &Signature,
         _regs: &[Writable<RealReg>],
         function_calls: FunctionCalls,
@@ -138,11 +157,24 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         fixed_frame_storage_size: u32,
         outgoing_args_size: u32,
     ) -> FrameLayout {
+        let has_calls = function_calls != FunctionCalls::None;
+        let has_stack_args = incoming_args_size > 0;
+        let has_fixed_frame_storage = fixed_frame_storage_size > 0;
+        let setup_area_size = if flags.preserve_frame_pointers()
+            || has_calls
+            || has_stack_args
+            || has_fixed_frame_storage
+        {
+            SETUP_AREA_SIZE
+        } else {
+            0
+        };
+
         FrameLayout {
             word_bytes: 4,
             incoming_args_size,
             tail_args_size,
-            setup_area_size: 0,
+            setup_area_size,
             clobber_size: 0,
             fixed_frame_storage_size,
             stackslots_size,
@@ -156,18 +188,62 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         _call_conv: CallConv,
         _flags: &settings::Flags,
         _isa_flags: &Self::F,
-        _frame_layout: &FrameLayout,
+        frame_layout: &FrameLayout,
     ) -> SmallInstVec<Self::I> {
-        SmallInstVec::new()
+        let mut insts = SmallInstVec::new();
+        if frame_layout.setup_area_size > 0 {
+            debug_assert!(frame_layout.setup_area_size >= 2 * frame_layout.word_bytes);
+            debug_assert!(frame_layout.setup_area_size.is_multiple_of(STACK_ALIGN));
+            // addi sp, sp, -setup_area_size
+            insts.extend(Self::gen_sp_reg_adjust(
+                -(frame_layout.setup_area_size as i32),
+            ));
+            // sw ra, 4(sp)
+            insts.push(MInst::Store {
+                src: link_reg(),
+                base: stack_reg(),
+                offset: 4,
+            });
+            // sw s0, 0(sp)
+            insts.push(MInst::Store {
+                src: fp_reg(),
+                base: stack_reg(),
+                offset: 0,
+            });
+            // mv s0, sp
+            insts.push(MInst::gen_move(
+                Writable::from_reg(fp_reg()),
+                stack_reg(),
+                I32,
+            ));
+        }
+        insts
     }
 
     fn gen_epilogue_frame_restore(
         _call_conv: CallConv,
         _flags: &settings::Flags,
         _isa_flags: &Self::F,
-        _frame_layout: &FrameLayout,
+        frame_layout: &FrameLayout,
     ) -> SmallInstVec<Self::I> {
-        SmallInstVec::new()
+        let mut insts = SmallInstVec::new();
+        if frame_layout.setup_area_size > 0 {
+            // lw ra, 4(sp)
+            insts.push(MInst::Load {
+                rd: Writable::from_reg(link_reg()),
+                base: stack_reg(),
+                offset: 4,
+            });
+            // lw s0, 0(sp)
+            insts.push(MInst::Load {
+                rd: Writable::from_reg(fp_reg()),
+                base: stack_reg(),
+                offset: 0,
+            });
+            // addi sp, sp, setup_area_size
+            insts.extend(Self::gen_sp_reg_adjust(frame_layout.setup_area_size as i32));
+        }
+        insts
     }
 
     fn gen_return(
