@@ -103,6 +103,20 @@ impl ObjectBuilder {
                 };
                 object::Architecture::Riscv64
             }
+            target_lexicon::Architecture::Riscv32(_) => {
+                if binary_format != object::BinaryFormat::Elf {
+                    return Err(ModuleError::Backend(anyhow!(
+                        "binary format {binary_format:?} is not supported for riscv32",
+                    )));
+                }
+
+                file_flags = object::FileFlags::Elf {
+                    os_abi: object::elf::ELFOSABI_NONE,
+                    abi_version: 0,
+                    e_flags: Default::default(),
+                };
+                object::Architecture::Riscv32
+            }
             target_lexicon::Architecture::S390x => object::Architecture::S390x,
             architecture => {
                 return Err(ModuleError::Backend(anyhow!(

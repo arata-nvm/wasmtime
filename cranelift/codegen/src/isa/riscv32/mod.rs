@@ -3,7 +3,7 @@
 #[cfg(feature = "unwind")]
 use crate::isa::unwind::{UnwindInfo, UnwindInfoKind};
 use crate::{
-    CodegenError, CodegenResult,
+    CodegenResult,
     dominator_tree::DominatorTree,
     ir::{self, ArgumentExtension, Function, Type},
     isa::{self, FunctionAlignment, IsaFlagsHashKey, OwnedTargetIsa, TargetIsa, riscv32},
@@ -118,7 +118,7 @@ impl TargetIsa for Riscv32Backend {
         _result: &CompiledCode,
         _kind: UnwindInfoKind,
     ) -> CodegenResult<Option<UnwindInfo>> {
-        CodegenResult::Err(CodegenError::Unsupported("not implemented".into()))
+        Ok(None)
     }
 
     fn text_section_builder(&self, _num_labeled_funcs: usize) -> Box<dyn TextSectionBuilder> {
