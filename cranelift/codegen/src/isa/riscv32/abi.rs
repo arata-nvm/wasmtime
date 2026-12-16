@@ -108,8 +108,21 @@ impl ABIMachineSpec for Riscv32MachineDeps {
         todo!()
     }
 
-    fn gen_get_stack_addr(_mem: StackAMode, _into_reg: Writable<Reg>) -> Self::I {
-        todo!()
+    fn gen_get_stack_addr(mem: StackAMode, into_reg: Writable<Reg>) -> Self::I {
+        let offset = match mem {
+            StackAMode::Slot(offset) => offset,
+            StackAMode::IncomingArg(..) | StackAMode::OutgoingArg(..) => todo!(),
+        };
+        assert!(
+            (0..2048).contains(&offset),
+            "stack offsets beyond 12 bits are not supported yet"
+        );
+        MInst::AluRRI {
+            op: AluOpRRI::Addi,
+            rd: into_reg,
+            rs: stack_reg(),
+            imm: offset as i32,
+        }
     }
 
     fn get_stacklimit_reg(_call_conv: CallConv) -> Reg {
@@ -270,17 +283,19 @@ impl ABIMachineSpec for Riscv32MachineDeps {
     fn gen_clobber_save(
         _call_conv: CallConv,
         _flags: &settings::Flags,
-        _frame_layout: &FrameLayout,
+        frame_layout: &FrameLayout,
     ) -> SmallVec<[Self::I; 16]> {
-        SmallVec::new()
+        let size = frame_layout.fixed_frame_storage_size as i32;
+        Self::gen_sp_reg_adjust(-size).into_iter().collect()
     }
 
     fn gen_clobber_restore(
         _call_conv: CallConv,
         _flags: &settings::Flags,
-        _frame_layout: &FrameLayout,
+        frame_layout: &FrameLayout,
     ) -> SmallVec<[Self::I; 16]> {
-        SmallVec::new()
+        let size = frame_layout.fixed_frame_storage_size as i32;
+        Self::gen_sp_reg_adjust(size).into_iter().collect()
     }
 
     fn gen_memcpy<F: FnMut(Type) -> Writable<Reg>>(

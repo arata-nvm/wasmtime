@@ -8,7 +8,7 @@ use generated_code::MInst;
 use crate::{
     ir::{
         BlockCall, DataFlowGraph, ExternalName, Inst, InstructionData, MemFlagsData, Opcode,
-        TrapCode, Value, ValueList, condcodes::*, immediates::*, types::*,
+        StackSlot, TrapCode, Value, ValueList, condcodes::*, immediates::*, types::*,
     },
     isa::riscv32::{Riscv32Backend, inst::*},
     machinst::{
@@ -36,6 +36,16 @@ impl generated_code::Context for RV32IsleContext<'_, '_, MInst, Riscv32Backend> 
 
     fn emit(&mut self, inst: &MInst) -> Unit {
         self.lower_ctx.emit(inst.clone());
+    }
+
+    fn gen_stack_addr(&mut self, slot: StackSlot, offset: Offset32) -> Reg {
+        let rd = self.temp_writable_reg(I32);
+        let inst = self
+            .lower_ctx
+            .abi()
+            .sized_stackslot_addr(slot, i32::from(offset), rd);
+        self.emit(&inst);
+        rd.to_reg()
     }
 
     fn zero_reg(&mut self) -> Reg {

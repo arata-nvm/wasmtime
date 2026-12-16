@@ -12,6 +12,9 @@
 
 (type AluOpRRI (enum (Addi)))
 
+(decl gen_stack_addr (StackSlot Offset32) Reg)
+(extern constructor gen_stack_addr gen_stack_addr)
+
 (decl zero_reg () Reg)
 (extern constructor zero_reg zero_reg)
 

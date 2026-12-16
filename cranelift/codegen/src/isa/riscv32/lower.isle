@@ -9,6 +9,9 @@
 (rule (lower (store (little_or_native_endian flags) src @ (value_type $I32) addr offset))
     (store_at src addr offset))
 
+(rule (lower (stack_addr _ slot offset))
+    (gen_stack_addr slot offset))
+
 (rule (lower (return args))
     (lower_return args))
 
