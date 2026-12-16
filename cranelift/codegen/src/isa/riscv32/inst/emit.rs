@@ -67,6 +67,13 @@ impl MachInstEmit for MInst {
                     | opcode;
                 code.put4(x);
             }
+            Self::Lui { rd, imm } => {
+                // lui rd, imm
+                let x = (*imm as u32 & 0xfffff) << 12
+                    | (rd.to_reg().to_real_reg().unwrap().hw_enc() as u32) << 7
+                    | 0x37;
+                code.put4(x);
+            }
             Self::Jal { label } => {
                 let start = code.cur_offset();
                 code.use_label_at_offset(start, *label, LabelUse::Jal20);

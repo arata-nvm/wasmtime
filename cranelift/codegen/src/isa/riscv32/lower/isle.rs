@@ -42,9 +42,16 @@ impl generated_code::Context for RV32IsleContext<'_, '_, MInst, Riscv32Backend> 
         zero_reg()
     }
 
-    fn simm12(&mut self, imm: Imm64) -> Option<i32> {
-        let imm = imm.bits() as i32;
-        (-2048..=2047).contains(&imm).then_some(imm)
+    fn imm64_to_i32(&mut self, imm: Imm64) -> i32 {
+        imm.bits() as i32
+    }
+
+    fn const_hi20(&mut self, c: i32) -> i32 {
+        c.wrapping_add(0x800) >> 12
+    }
+
+    fn const_lo12(&mut self, c: i32) -> i32 {
+        (c << 20) >> 20
     }
 }
 

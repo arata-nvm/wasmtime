@@ -4,6 +4,7 @@
         (Rets (rets VecRetPair))
         (Ret)
         (AluRRI (op AluOpRRI) (rd WritableReg) (rs Reg) (imm i32))
+        (Lui (rd WritableReg) (imm i32))
         (Jal (label MachLabel))
         (Udf (trap_code TrapCode))))
 
@@ -12,8 +13,13 @@
 (decl zero_reg () Reg)
 (extern constructor zero_reg zero_reg)
 
-(decl simm12 (i32) Imm64)
-(extern extractor simm12 simm12)
+(decl pure imm64_to_i32 (Imm64) i32)
+(extern constructor imm64_to_i32 imm64_to_i32)
+
+(decl pure const_hi20 (i32) i32)
+(extern constructor const_hi20 const_hi20)
+(decl pure const_lo12 (i32) i32)
+(extern constructor const_lo12 const_lo12)
 
 (decl rv_addi (Reg i32) Reg)
 (rule (rv_addi rs imm)
@@ -29,3 +35,20 @@
 (decl udf (TrapCode) InstOutput)
 (rule (udf code)
     (side_effect (SideEffectNoResult.Inst (MInst.Udf code))))
+
+;; Builds an arbitrary 32-bit constant with `lui` and `addi`.
+(decl load_const_i32 (i32) Reg)
+(rule (load_const_i32 c)
+    (rv_addi (rv_lui (const_hi20 c)) (const_lo12 c)))
+(rule 1 (load_const_i32 c)
+    (if-let 0 (const_lo12 c))
+    (rv_lui (const_hi20 c)))
+(rule 2 (load_const_i32 c)
+    (if-let 0 (const_hi20 c))
+    (rv_addi (zero_reg) (const_lo12 c)))
+
+(decl rv_lui (i32) Reg)
+(rule (rv_lui imm)
+    (let ((rd WritableReg (temp_writable_reg $I32))
+        (_ Unit (emit (MInst.Lui rd imm))))
+    rd))

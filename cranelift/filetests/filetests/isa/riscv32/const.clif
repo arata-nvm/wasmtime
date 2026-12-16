@@ -7,3 +7,59 @@ block0:
     return v0
 }
 ; run: %f() == 42
+
+function %max_simm12() -> i32 {
+block0:
+    v0 = iconst.i32 0x7ff
+    return v0
+}
+; run: %max_simm12() == 0x7ff
+
+function %min_non_simm12() -> i32 {
+block0:
+    v0 = iconst.i32 0x800
+    return v0
+}
+; run: %min_non_simm12() == 0x800
+
+function %negative_non_simm12() -> i32 {
+block0:
+    v0 = iconst.i32 0xfffff800
+    return v0
+}
+; run: %negative_non_simm12() == 0xfffff800
+
+function %minus_one() -> i32 {
+block0:
+    v0 = iconst.i32 -1
+    return v0
+}
+; run: %minus_one() == -1
+
+function %int_min() -> i32 {
+block0:
+    v0 = iconst.i32 0x80000000
+    return v0
+}
+; run: %int_min() == 0x80000000
+
+function %int_max() -> i32 {
+block0:
+    v0 = iconst.i32 0x7fffffff
+    return v0
+}
+; run: %int_max() == 0x7fffffff
+
+function %lower_bits_only_sign() -> i32 {
+block0:
+    v0 = iconst.i32 0x12345fff
+    return v0
+}
+; run: %lower_bits_only_sign() == 0x12345fff
+
+function %arbitrary() -> i32 {
+block0:
+    v0 = iconst.i32 0x12345678
+    return v0
+}
+; run: %arbitrary() == 0x12345678

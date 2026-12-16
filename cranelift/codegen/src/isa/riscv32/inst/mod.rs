@@ -32,6 +32,9 @@ impl MachInst for MInst {
                 collector.reg_def(rd);
                 collector.reg_use(rs);
             }
+            Self::Lui { rd, .. } => {
+                collector.reg_def(rd);
+            }
             Self::Jal { .. } => {}
             Self::Udf { .. } => {}
             _ => todo!(),
@@ -40,13 +43,13 @@ impl MachInst for MInst {
 
     fn is_move(&self) -> Option<(Writable<Reg>, Reg)> {
         match self {
-            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Jal { .. } | Self::Udf { .. } => None,
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Lui { .. } | Self::Jal { .. } | Self::Udf { .. } => None,
         }
     }
 
     fn is_term(&self) -> MachTerminator {
         match self {
-            Self::Args { .. } | Self::AluRRI { .. } | Self::Udf { .. } => MachTerminator::None,
+            Self::Args { .. } | Self::AluRRI { .. } | Self::Lui { .. } | Self::Udf { .. } => MachTerminator::None,
             Self::Rets { .. } | Self::Ret => MachTerminator::Ret,
             Self::Jal { .. } => MachTerminator::Branch,
         }
@@ -62,7 +65,7 @@ impl MachInst for MInst {
 
     fn call_type(&self) -> CallType {
         match self {
-            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Jal { .. } | Self::Udf { .. } => {
+            Self::Args { .. } | Self::Rets { .. } | Self::Ret | Self::AluRRI { .. } | Self::Lui { .. } | Self::Jal { .. } | Self::Udf { .. } => {
                 CallType::None
             }
         }
